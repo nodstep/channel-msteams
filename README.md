@@ -17,6 +17,7 @@ email go to Teams for everyone who has linked their account.
 - [What it does](#what-it-does)
 - [What you need](#what-you-need)
 - [Adding it to Nodstep](#adding-it-to-nodstep)
+- [Adding it without Docker](#adding-it-without-docker)
 - [Connecting Teams](#connecting-teams)
 - [Updating](#updating)
 - [Taking it out](#taking-it-out)
@@ -39,7 +40,8 @@ email go to Teams for everyone who has linked their account.
 
 ## What you need
 
-- Nodstep **0.8.1 or later**, run with Docker Compose.
+- Nodstep **0.8.1 or later**, run with Docker Compose or
+  [without Docker](#adding-it-without-docker).
 - A **public `https` address** for Nodstep (its `APP_URL`): Microsoft
   delivers messages to it over the internet.
 - A **Microsoft 365** tenant with Teams, and someone who can approve apps in
@@ -50,10 +52,13 @@ email go to Teams for everyone who has linked their account.
 ## Adding it to Nodstep
 
 A channel package is server code that runs inside Nodstep with its full
-rights, so Nodstep loads packages only from its image, at start-up. You
-build an image that is Nodstep's own with this package added, and run
-Nodstep from it. All commands run on the server, in the folder that holds
-Nodstep's `docker-compose.yml` (below, `/opt/nodstep`).
+rights, so Nodstep loads packages only at start-up, and only from a folder
+that its own user cannot change. With Docker, that folder is in Nodstep's
+image: you build an image that is Nodstep's own with this package added, and
+run Nodstep from it. (Without Docker, see
+[Adding it without Docker](#adding-it-without-docker).) All commands run on
+the server, in the folder that holds Nodstep's `docker-compose.yml` (below,
+`/opt/nodstep`).
 
 **1. Get this package**, at the version you want, next to Nodstep:
 
@@ -97,6 +102,62 @@ Under **Admin → Settings → Chat**, Microsoft Teams is now listed, with the
 same SHA-256. It should match the `channel.js.sha256` attached to this
 package's [release](https://github.com/nodstep/channel-msteams/releases) of
 that version. If the package was skipped, that page and the log say why.
+
+## Adding it without Docker
+
+If Nodstep runs as two Node.js processes, as in Nodstep's
+[Install without Docker](https://github.com/nodstep/nodstep/blob/main/docs/technical-guide.md#install-without-docker),
+there is no image to build: Nodstep loads packages from the folder named by
+its `CHANNELS_DIR` setting. The commands below use that guide's layout
+(Nodstep in `/opt/nodstep`, run by the user `nodstep` as the systemd services
+`nodstep` and `nodstep-worker`); adjust them to your server.
+
+**1. Download the release and check it.** It holds the package already
+built, so neither Node.js tools nor a build are needed:
+
+```sh
+mkdir -p ~/msteams-0.1.0 && cd ~/msteams-0.1.0
+curl -fLO https://github.com/nodstep/channel-msteams/releases/download/v0.1.0/channel-msteams-0.1.0.tgz
+curl -fLO https://github.com/nodstep/channel-msteams/releases/download/v0.1.0/channel.js.sha256
+tar xzf channel-msteams-0.1.0.tgz
+(cd msteams && sha256sum -c ../channel.js.sha256)
+```
+
+The last command should print `channel.js: OK`.
+
+**2. Put it in a folder that belongs to root.** Nodstep skips a package
+that its own user could change, so the folder must not be inside
+`/opt/nodstep`, which that user owns:
+
+```sh
+sudo mkdir -p /opt/nodstep-channels
+sudo cp -r msteams /opt/nodstep-channels/
+sudo chown -R root:root /opt/nodstep-channels
+sudo chmod -R go-w /opt/nodstep-channels
+```
+
+That gives `/opt/nodstep-channels/msteams/channel.json` and `channel.js`.
+
+**3. Tell Nodstep where it is.** Add this line to `/opt/nodstep/.env`, which
+both the server and the worker read:
+
+```sh
+CHANNELS_DIR=/opt/nodstep-channels
+```
+
+**4. Restart both**, as a package is loaded only at start-up, and check
+that they loaded it:
+
+```sh
+sudo systemctl restart nodstep nodstep-worker
+sudo journalctl -u nodstep -u nodstep-worker --since "5 min ago" | grep "Chat channel package"
+```
+
+Both should say `msteams 0.1.0 (built for Nodstep 0.8.1)` with the SHA-256
+from `channel.js.sha256`. **Admin → Settings → Chat** shows the same, or why
+the package was skipped (for example, a file that does not belong to root).
+
+Nodstep still needs a public `https` address, as Microsoft must reach it.
 
 ## Connecting Teams
 
@@ -152,6 +213,11 @@ docker build -t nodstep-msteams --build-arg BASE=nodstep /opt/channel-msteams
 docker compose up -d
 ```
 
+Without Docker, download and check the new release as in
+[Adding it without Docker](#adding-it-without-docker), replace
+`/opt/nodstep-channels/msteams` with its `msteams` folder (owned by root),
+and restart both services. Updating Nodstep itself is as its own guide says.
+
 Each release of this package says which Nodstep version it was built for
 (`nodstep` in `channel.json`). Nodstep loads it if that version is not newer
 than its own, and not older than the oldest version whose channels it still
@@ -164,6 +230,9 @@ Remove `docker-compose.override.yml` from Nodstep's folder and run
 people's links, so it all works again if you put it back. Until then,
 people are told by email, and **Admin → Settings → Chat** offers to remove
 the Teams settings, which lets another chat app be connected.
+
+Without Docker, delete `/opt/nodstep-channels/msteams` and restart both
+services.
 
 ## How it differs from Slack
 
