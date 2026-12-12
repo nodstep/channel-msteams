@@ -1,0 +1,31 @@
+{
+  "name": "@nodstep/channel-msteams",
+  "version": "0.1.0",
+  "description": "Microsoft Teams as a Nodstep chat channel.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "homepage": "https://github.com/nodstep/channel-msteams",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nodstep/channel-msteams.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "esbuild src/channel.ts --bundle --platform=node --target=node22 --format=esm --legal-comments=eof --outfile=dist/channel.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "@nodstep/channel-sdk": "https://github.com/nodstep/nodstep/releases/download/v0.8.1/nodstep-channel-sdk-0.8.1.tgz",
+    "@types/node": "^22.19.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

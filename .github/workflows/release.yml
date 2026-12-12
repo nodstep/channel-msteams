@@ -1,0 +1,46 @@
+name: Release
+
+# Push a tag v<version>, the same version as package.json, channel.json and
+# src/version.ts. The release gets the package folder, ready to copy into a
+# Nodstep channels directory, and the SHA-256 Nodstep shows for it.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Check the tag names this version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          test "$version" = "$(node -p "require('./package.json').version")"
+          test "$version" = "$(node -p "require('./channel.json').version")"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Package
+        run: |
+          mkdir -p release/msteams
+          cp channel.json dist/channel.js release/msteams/
+          tar -czf "channel-msteams-$VERSION.tgz" -C release msteams
+          (cd dist && sha256sum channel.js) > channel.js.sha256
+          cat channel.js.sha256
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          nodstep="$(node -p "require('./channel.json').nodstep")"
+          gh release create "$GITHUB_REF_NAME" "channel-msteams-$VERSION.tgz" channel.js.sha256 \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Built for Nodstep $nodstep. SHA-256 of channel.js, as Nodstep shows it under Admin, Settings, Chat: $(cut -d' ' -f1 channel.js.sha256). How to add it to Nodstep: see README.md. Changes: see CHANGELOG.md."

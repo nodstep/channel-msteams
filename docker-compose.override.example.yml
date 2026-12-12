@@ -1,0 +1,10 @@
+# Copy this file next to Nodstep's docker-compose.yml, as
+# docker-compose.override.yml. Docker Compose then runs Nodstep's app and
+# worker from the image with the Teams channel in it, built as README.md
+# says, instead of building Nodstep's own image.
+services:
+  app:
+    image: nodstep-msteams
+    build: !reset null
+  worker:
+    image: nodstep-msteams
